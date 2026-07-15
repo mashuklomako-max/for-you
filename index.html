@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Для Вас</title>
+    <!-- Подключаем 3D и анимационные библиотеки (как в оригинальном видео) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505; /* Глубокий темный фон */
+        }
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        svg {
+            display: none; /* Прячем саму линию SVG, она нужна только для расчетов */
+        }
+        /* Стиль подписи под сердцем */
+        .message {
+            position: absolute;
+            bottom: 8%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffb7c5; /* Нежный розовый цвет */
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 16px;
+            letter-spacing: 2px;
+            z-index: 2;
+            text-align: center;
+            opacity: 0;
+            animation: fadeIn 3s ease-in-out 4s forwards;
+            text-shadow: 0 0 10px rgba(255, 183, 197, 0.6);
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="message">Для Дарьи Олеговны ✨</div>
+
+    <!-- SVG-контур сердца, с которого считываются точки (размер 600x552) -->
+    <svg viewBox="0 0 600 552">
+        <path d="M300,110 C240,10 40,10 40,210 C40,340 150,420 300,510 C450,420 560,340 560,210 C560,10 360,10 300,110 Z" />
+    </svg>
+
+    <script>
+        // Инициализация 3D сцены
+        const scene = new THREE.Scene();
+        const camera = new THREE.OrthographicCamera(0, 600, 0, -552, 1, 1000);
+        camera.position.z = 500;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        const tl = gsap.timeline();
+
+        // ===================================================
+        // ТОТ САМЫЙ КОД С ТВОЕГО СКРИНШОТА ИЗ TIKTOK (1-в-1):
+        // ===================================================
+        const path = document.querySelector("path");
+        const length = path.getTotalLength();
+        const vertices = [];
+        for (let i = 0; i < length; i += 0.1) {
+            const point = path.getPointAtLength(i);
+            const vector = new THREE.Vector3(point.x, -point.y, 0);
+            vector.x += (Math.random() - 0.5) * 30;
+            vector.y += (Math.random() - 0.5) * 30;
+            vector.z += (Math.random() - 0.5) * 70;
+            vertices.push(vector);
+            tl.from(vector, {
+                x: 600 / 2,
+                y: -552 / 2,
+                z: 0,
+                ease: "power2.inOut",
+                duration: "random(2, 5)"
+            },
+            i * 0.002
+            );
+        }
+        // ===================================================
+
+        // Загружаем полученные точки в 3D-геометрию
+        const geometry = new THREE.BufferGeometry().setFromPoints(vertices);
+
+        // Рисуем красивую мягкую текстуру для каждой пылинки
+        function createGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16;
+            canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            grad.addColorStop(0.3, 'rgba(255, 183, 197, 0.8)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 16, 16);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const material = new THREE.PointsMaterial({
+            size: 4,
+            map: createGlowTexture(),
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            depthTest: false,
+            opacity: 0.9
+        });
+
+        const pointCloud = new THREE.Points(geometry, material);
+        scene.add(pointCloud);
+
+        // Центрирование под разные экраны
+        function resizeAndCenter() {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            renderer.setSize(width, height);
+
+            const scale = Math.min(width / 600, height / 552) * 0.85;
+            pointCloud.scale.set(scale, scale, scale);
+
+            pointCloud.position.x = (width - 600 * scale) / 2;
+            pointCloud.position.y = -(height - 552 * scale) / 2.3;
+
+            camera.left = 0;
+            camera.right = width;
+            camera.top = 0;
+            camera.bottom = -height;
+            camera.updateProjectionMatrix();
+        }
+
+        window.addEventListener('resize', resizeAndCenter);
+        resizeAndCenter();
+
+        // Постоянная отрисовка кадров
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Обновляем координаты точек, которые двигает GSAP
+            geometry.setFromPoints(vertices);
+            geometry.attributes.position.needsUpdate = true;
+
+            // Легкое покачивание сердца для живости
+            pointCloud.rotation.y = Math.sin(Date.now() * 0.0005) * 0.12;
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
